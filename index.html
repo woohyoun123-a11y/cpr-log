@@ -1042,6 +1042,43 @@
   </div>
 </div>
 
+<!-- C-line Site Sheet -->
+<div id="clineSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="clineTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="clineTitle" class="sheet-title">C-line 기록</h2>
+      <button class="icon-btn" type="button" data-close="clineSheet" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p id="clineTimeHint" class="intub-meta"></p>
+    <div>
+      <span class="field-label">방향</span>
+      <div id="clineSideChips" class="chip-row">
+        <button class="quick-chip" type="button" data-side="Lt.">Lt. (좌)</button>
+        <button class="quick-chip" type="button" data-side="Rt.">Rt. (우)</button>
+      </div>
+    </div>
+    <div>
+      <label class="field-label" for="clineSite">삽입 부위</label>
+      <div id="clineSiteChips" class="chip-row">
+        <button class="quick-chip" type="button" data-site="Subclavian">Subclavian</button>
+        <button class="quick-chip" type="button" data-site="Jugular">Jugular</button>
+        <button class="quick-chip" type="button" data-site="Femoral">Femoral</button>
+      </div>
+      <input id="clineSite" class="input" type="text" placeholder="직접 입력 (예: Rt. Jugular)">
+    </div>
+    <div>
+      <label class="field-label" for="clineMemo">추가 메모 (선택)</label>
+      <input id="clineMemo" class="input" type="text" placeholder="예: 3-lumen, 15cm 고정">
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-block" type="button" data-close="clineSheet">취소</button>
+      <button id="clineSave" class="btn-block primary" type="button">기록하기</button>
+    </div>
+  </div>
+</div>
+
 <!-- Add Custom Button Sheet -->
 <div id="addBtnSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="addBtnTitle">
   <div class="sheet">
@@ -1169,6 +1206,7 @@
     // other
     { id: "intubation", group: "other", label: "Intubation", short: "E-tube", sub: "Fr · cm", dose: "", tone: "teal", special: "intubation" },
     { id: "iv_io", group: "other", label: "IV / IO", short: "IV", sub: "G · 부위", dose: "", tone: "teal", special: "iv" },
+    { id: "c_line", group: "other", label: "C-line", short: "CVC", sub: "부위 선택", dose: "", tone: "teal", special: "cline" },
     { id: "lab_bga", group: "other", label: "BGA/Lab", short: "BGA", sub: "채혈", dose: "", tone: "amber" },
     { id: "memo", group: "other", label: "메모", short: "", icon: "pencil", dose: "", tone: "gray", special: "memo" },
     { id: "add_btn", group: "other", label: "버튼 추가", short: "", icon: "plus", dose: "", tone: "gray", special: "add" }
@@ -1199,6 +1237,10 @@
   let pendingIvTs = null;
   let selectedIvSide = "";
   let selectedIvSite = "";
+  let pendingClineBtn = null;
+  let pendingClineTs = null;
+  let selectedClineSide = "";
+  let selectedClineSite = "";
 
   // Ambu 6-second guide state
   let ambuEnabled = false;
@@ -1550,6 +1592,16 @@
         document.getElementById("ivMemo").value = "";
         document.querySelectorAll("#ivGaugeChips .quick-chip, #ivSideChips .quick-chip, #ivSiteChips .quick-chip").forEach(c => c.classList.remove("active"));
         openSheet("ivSheet");
+      } else if (btn.special === "cline") {
+        pendingClineBtn = btn;
+        pendingClineTs = Date.now();
+        selectedClineSide = "";
+        selectedClineSite = "";
+        document.getElementById("clineTimeHint").textContent = `기록 시각: ${formatClock(pendingClineTs)} (버튼 누른 시점으로 저장)`;
+        document.getElementById("clineSite").value = "";
+        document.getElementById("clineMemo").value = "";
+        document.querySelectorAll("#clineSideChips .quick-chip, #clineSiteChips .quick-chip").forEach(c => c.classList.remove("active"));
+        openSheet("clineSheet");
       } else if (btn.special === "memo") {
         document.getElementById("memoInput").value = "";
         openSheet("memoSheet");
@@ -1908,6 +1960,62 @@
     showToast(`${evt.label}${note ? " · " + note : ""} 기록됨`, true);
     pendingIvBtn = null;
     pendingIvTs = null;
+  });
+
+  // C-line quick chips & save
+  function syncClineSiteInput() {
+    const parts = [];
+    if (selectedClineSide) parts.push(selectedClineSide);
+    if (selectedClineSite) parts.push(selectedClineSite);
+    document.getElementById("clineSite").value = parts.join(" ");
+  }
+  document.querySelectorAll("#clineSideChips .quick-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      selectedClineSide = selectedClineSide === chip.dataset.side ? "" : chip.dataset.side;
+      document.querySelectorAll("#clineSideChips .quick-chip").forEach(c => c.classList.toggle("active", c.dataset.side === selectedClineSide));
+      syncClineSiteInput();
+    });
+  });
+  document.querySelectorAll("#clineSiteChips .quick-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      selectedClineSite = selectedClineSite === chip.dataset.site ? "" : chip.dataset.site;
+      document.querySelectorAll("#clineSiteChips .quick-chip").forEach(c => c.classList.toggle("active", c.dataset.site === selectedClineSite));
+      syncClineSiteInput();
+    });
+  });
+  document.getElementById("clineSave").addEventListener("click", () => {
+    if (!pendingClineBtn) return;
+    const site = document.getElementById("clineSite").value.trim();
+    const memo = document.getElementById("clineMemo").value.trim();
+    const parts = [];
+    if (site) parts.push(site);
+    if (memo) parts.push(memo);
+    const note = parts.join(" · ");
+    const ts = pendingClineTs || Date.now();
+    const evt = {
+      id: `${ts}_${Math.random().toString(36).slice(2, 6)}`,
+      btnId: pendingClineBtn.id,
+      label: pendingClineBtn.label,
+      tone: pendingClineBtn.tone,
+      role: pendingClineBtn.role || "",
+      note,
+      ts
+    };
+    saveEvent(evt);
+    events.push(evt);
+    events.sort((a, b) => a.ts - b.ts);
+    lastCreatedId = evt.id;
+    if (!sessionStart) {
+      sessionStart = ts;
+      localStorage.setItem(KEY_START, String(sessionStart));
+    }
+    closeSheet("clineSheet");
+    renderButtons();
+    renderLog();
+    updateTimers();
+    showToast(`${evt.label}${note ? " · " + note : ""} 기록됨`, true);
+    pendingClineBtn = null;
+    pendingClineTs = null;
   });
 
   document.getElementById("btnAmbuSound").addEventListener("click", () => {
