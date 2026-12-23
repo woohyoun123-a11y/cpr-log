@@ -994,6 +994,54 @@
   </div>
 </div>
 
+<!-- IV / IO Gauge & Site Sheet -->
+<div id="ivSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="ivTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="ivTitle" class="sheet-title">IV / IO 기록</h2>
+      <button class="icon-btn" type="button" data-close="ivSheet" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p id="ivTimeHint" class="intub-meta"></p>
+    <div>
+      <label class="field-label" for="ivGauge">게이지 (G)</label>
+      <div id="ivGaugeChips" class="chip-row">
+        <button class="quick-chip" type="button" data-g="16G">16G</button>
+        <button class="quick-chip" type="button" data-g="18G">18G</button>
+        <button class="quick-chip" type="button" data-g="20G">20G</button>
+        <button class="quick-chip" type="button" data-g="22G">22G</button>
+        <button class="quick-chip" type="button" data-g="24G">24G</button>
+      </div>
+      <input id="ivGauge" class="input" type="text" placeholder="직접 입력 (예: 18G)">
+    </div>
+    <div>
+      <span class="field-label">방향 · 부위</span>
+      <div id="ivSideChips" class="chip-row">
+        <button class="quick-chip" type="button" data-side="Lt.">Lt. (좌)</button>
+        <button class="quick-chip" type="button" data-side="Rt.">Rt. (우)</button>
+      </div>
+      <div id="ivSiteChips" class="chip-row">
+        <button class="quick-chip" type="button" data-site="팔">팔</button>
+        <button class="quick-chip" type="button" data-site="다리">다리</button>
+        <button class="quick-chip" type="button" data-site="전완부">전완부</button>
+        <button class="quick-chip" type="button" data-site="손등">손등</button>
+        <button class="quick-chip" type="button" data-site="주관절(AC)">주관절(AC)</button>
+        <button class="quick-chip" type="button" data-site="IO">IO</button>
+      </div>
+      <input id="ivSite" class="input" type="text" placeholder="직접 입력 (예: Rt. 전완부)">
+    </div>
+    <div>
+      <label class="field-label" for="ivMemo">추가 메모 (선택)</label>
+      <input id="ivMemo" class="input" type="text" placeholder="예: 1회 성공, 수액 연결">
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-block" type="button" data-close="ivSheet">취소</button>
+      <button id="ivSave" class="btn-block primary" type="button">기록하기</button>
+    </div>
+  </div>
+</div>
+
 <!-- Add Custom Button Sheet -->
 <div id="addBtnSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="addBtnTitle">
   <div class="sheet">
@@ -1120,7 +1168,7 @@
     { id: "fns1cp", group: "hyperk", label: "NS 100ml", short: "NS", sub: "100ml", dose: "FNS1CP 1bag", tone: "teal" },
     // other
     { id: "intubation", group: "other", label: "Intubation", short: "E-tube", sub: "Fr · cm", dose: "", tone: "teal", special: "intubation" },
-    { id: "iv_io", group: "other", label: "IV / IO", short: "IV", sub: "라인확보", dose: "", tone: "teal" },
+    { id: "iv_io", group: "other", label: "IV / IO", short: "IV", sub: "G · 부위", dose: "", tone: "teal", special: "iv" },
     { id: "lab_bga", group: "other", label: "BGA/Lab", short: "BGA", sub: "채혈", dose: "", tone: "amber" },
     { id: "memo", group: "other", label: "메모", short: "", icon: "pencil", dose: "", tone: "gray", special: "memo" },
     { id: "add_btn", group: "other", label: "버튼 추가", short: "", icon: "plus", dose: "", tone: "gray", special: "add" }
@@ -1147,6 +1195,10 @@
   let toastTimer = null;
   let pendingIntubBtn = null;
   let pendingIntubTs = null;
+  let pendingIvBtn = null;
+  let pendingIvTs = null;
+  let selectedIvSide = "";
+  let selectedIvSite = "";
 
   // Ambu 6-second guide state
   let ambuEnabled = false;
@@ -1487,6 +1539,17 @@
         document.getElementById("intubMemo").value = "";
         document.querySelectorAll("#intubFrChips .quick-chip, #intubCmChips .quick-chip").forEach(c => c.classList.remove("active"));
         openSheet("intubSheet");
+      } else if (btn.special === "iv") {
+        pendingIvBtn = btn;
+        pendingIvTs = Date.now();
+        selectedIvSide = "";
+        selectedIvSite = "";
+        document.getElementById("ivTimeHint").textContent = `기록 시각: ${formatClock(pendingIvTs)} (버튼 누른 시점으로 저장)`;
+        document.getElementById("ivGauge").value = "";
+        document.getElementById("ivSite").value = "";
+        document.getElementById("ivMemo").value = "";
+        document.querySelectorAll("#ivGaugeChips .quick-chip, #ivSideChips .quick-chip, #ivSiteChips .quick-chip").forEach(c => c.classList.remove("active"));
+        openSheet("ivSheet");
       } else if (btn.special === "memo") {
         document.getElementById("memoInput").value = "";
         openSheet("memoSheet");
@@ -1776,6 +1839,75 @@
     showToast(`${evt.label}${note ? " · " + note : ""} 기록됨`, true);
     pendingIntubBtn = null;
     pendingIntubTs = null;
+  });
+
+  // IV / IO quick chips & save
+  function syncIvSiteInput() {
+    const parts = [];
+    if (selectedIvSide) parts.push(selectedIvSide);
+    if (selectedIvSite) parts.push(selectedIvSite);
+    document.getElementById("ivSite").value = parts.join(" ");
+  }
+  document.querySelectorAll("#ivGaugeChips .quick-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.getElementById("ivGauge").value = chip.dataset.g;
+      document.querySelectorAll("#ivGaugeChips .quick-chip").forEach(c => c.classList.toggle("active", c === chip));
+    });
+  });
+  document.getElementById("ivGauge").addEventListener("input", (e) => {
+    const v = e.target.value.trim().toUpperCase();
+    document.querySelectorAll("#ivGaugeChips .quick-chip").forEach(c => c.classList.toggle("active", c.dataset.g.toUpperCase() === v));
+  });
+  document.querySelectorAll("#ivSideChips .quick-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      selectedIvSide = selectedIvSide === chip.dataset.side ? "" : chip.dataset.side;
+      document.querySelectorAll("#ivSideChips .quick-chip").forEach(c => c.classList.toggle("active", c.dataset.side === selectedIvSide));
+      syncIvSiteInput();
+    });
+  });
+  document.querySelectorAll("#ivSiteChips .quick-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      selectedIvSite = selectedIvSite === chip.dataset.site ? "" : chip.dataset.site;
+      document.querySelectorAll("#ivSiteChips .quick-chip").forEach(c => c.classList.toggle("active", c.dataset.site === selectedIvSite));
+      syncIvSiteInput();
+    });
+  });
+  document.getElementById("ivSave").addEventListener("click", () => {
+    if (!pendingIvBtn) return;
+    let gauge = document.getElementById("ivGauge").value.trim();
+    if (gauge && !/g$/i.test(gauge)) gauge = `${gauge}G`;
+    const site = document.getElementById("ivSite").value.trim();
+    const memo = document.getElementById("ivMemo").value.trim();
+    const parts = [];
+    if (gauge) parts.push(gauge);
+    if (site) parts.push(site);
+    if (memo) parts.push(memo);
+    const note = parts.join(" · ");
+    const ts = pendingIvTs || Date.now();
+    const evt = {
+      id: `${ts}_${Math.random().toString(36).slice(2, 6)}`,
+      btnId: pendingIvBtn.id,
+      label: pendingIvBtn.label,
+      tone: pendingIvBtn.tone,
+      role: pendingIvBtn.role || "",
+      note,
+      ts
+    };
+    saveEvent(evt);
+    events.push(evt);
+    events.sort((a, b) => a.ts - b.ts);
+    lastCreatedId = evt.id;
+    if (!sessionStart) {
+      sessionStart = ts;
+      localStorage.setItem(KEY_START, String(sessionStart));
+    }
+    closeSheet("ivSheet");
+    renderButtons();
+    renderLog();
+    updateTimers();
+    showToast(`${evt.label}${note ? " · " + note : ""} 기록됨`, true);
+    pendingIvBtn = null;
+    pendingIvTs = null;
   });
 
   document.getElementById("btnAmbuSound").addEventListener("click", () => {
