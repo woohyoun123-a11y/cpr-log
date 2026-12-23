@@ -361,6 +361,26 @@
     color: #FFFFFF;
   }
 
+  .section-add-btn {
+    appearance: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--quiet);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    min-height: 28px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .section-add-btn:active {
+    opacity: 0.72;
+  }
+
   /* Button grid sections */
   .section-label {
     font-size: 12px;
@@ -881,6 +901,7 @@
     <div class="section-block">
       <div class="section-label">
         <span>ACLS 약물</span>
+        <button class="section-add-btn" type="button" data-add-group="acls">+ 추가</button>
       </div>
       <div id="gridAcls" class="btn-grid"></div>
     </div>
@@ -888,6 +909,7 @@
     <div class="section-block">
       <div class="section-label">
         <span>승압제 · 강심제</span>
+        <button class="section-add-btn" type="button" data-add-group="pressor">+ 추가</button>
       </div>
       <div id="gridPressor" class="btn-grid"></div>
     </div>
@@ -895,6 +917,7 @@
     <div class="section-block">
       <div class="section-label">
         <span>진정제</span>
+        <button class="section-add-btn" type="button" data-add-group="sedative">+ 추가</button>
       </div>
       <div id="gridSedative" class="btn-grid"></div>
     </div>
@@ -902,6 +925,7 @@
     <div class="section-block">
       <div class="section-label">
         <span>Hyperkalemia CPR</span>
+        <button class="section-add-btn" type="button" data-add-group="hyperk">+ 추가</button>
       </div>
       <div id="gridHyperk" class="btn-grid"></div>
     </div>
@@ -909,6 +933,7 @@
     <div class="section-block">
       <div class="section-label">
         <span>기본 수액</span>
+        <button class="section-add-btn" type="button" data-add-group="fluid">+ 수액 추가</button>
       </div>
       <div id="gridFluid" class="btn-grid"></div>
     </div>
@@ -1122,6 +1147,17 @@
       <button class="icon-btn" type="button" data-close="addBtnSheet" aria-label="닫기">
         <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
       </button>
+    </div>
+    <div>
+      <label class="field-label" for="newBtnGroup">들어갈 칸</label>
+      <select id="newBtnGroup" class="input">
+        <option value="acls">ACLS 약물</option>
+        <option value="pressor">승압제 · 강심제</option>
+        <option value="sedative">진정제</option>
+        <option value="hyperk">Hyperkalemia CPR</option>
+        <option value="fluid">기본 수액</option>
+        <option value="other">처치 · 메모</option>
+      </select>
     </div>
     <div>
       <label class="field-label" for="newBtnLabel">이름</label>
@@ -1652,11 +1688,7 @@
         openSheet("memoSheet");
         setTimeout(() => document.getElementById("memoInput").focus(), 60);
       } else if (btn.special === "add") {
-        document.getElementById("newBtnLabel").value = "";
-        document.getElementById("newBtnShort").value = "";
-        document.getElementById("newBtnDose").value = "";
-        openSheet("addBtnSheet");
-        setTimeout(() => document.getElementById("newBtnLabel").focus(), 60);
+        openAddBtnSheet("other");
       } else if (btn.role === "epi" || btn.group === "core" || btn.id === "lab_bga") {
         recordAction(btn);
       } else {
@@ -2154,13 +2186,50 @@
     closeSheet("memoSheet");
   });
 
+  const GROUP_DEFAULT_TONE = {
+    acls: "purple",
+    pressor: "amber",
+    sedative: "purple",
+    hyperk: "blue",
+    fluid: "teal",
+    other: "teal"
+  };
+
+  function openAddBtnSheet(group) {
+    const g = group || "other";
+    const groupSel = document.getElementById("newBtnGroup");
+    if (groupSel) groupSel.value = g;
+    const isFluid = g === "fluid";
+    document.getElementById("addBtnTitle").textContent = isFluid ? "수액 추가" : "버튼 추가";
+    const labelEl = document.getElementById("newBtnLabel");
+    const shortEl = document.getElementById("newBtnShort");
+    const doseEl = document.getElementById("newBtnDose");
+    labelEl.value = "";
+    labelEl.placeholder = isFluid ? "예: Hartmann, H/S, NS 500" : "예: Magnesium";
+    shortEl.value = "";
+    shortEl.placeholder = isFluid ? "예: HS" : "예: Mg";
+    doseEl.value = isFluid ? "cc" : "";
+    selectedTone = GROUP_DEFAULT_TONE[g] || "teal";
+    document.querySelectorAll("#tonePicker .tone-swatch").forEach(sw => {
+      sw.classList.toggle("active", sw.dataset.tone === selectedTone);
+    });
+    openSheet("addBtnSheet");
+    setTimeout(() => labelEl.focus(), 60);
+  }
+
+  document.querySelectorAll("[data-add-group]").forEach(el => {
+    el.addEventListener("click", () => openAddBtnSheet(el.dataset.addGroup));
+  });
+
   document.getElementById("addBtnSave").addEventListener("click", () => {
     const label = document.getElementById("newBtnLabel").value.trim();
     if (!label) return;
+    const group = document.getElementById("newBtnGroup").value || "other";
     const short = document.getElementById("newBtnShort").value.trim() || label.slice(0, 4);
     const dose = document.getElementById("newBtnDose").value.trim();
     const id = `custom_${Date.now()}`;
-    const btn = { id, group: "other", label, short, sub: "", dose, tone: selectedTone, created: Date.now() };
+    const sub = group === "fluid" ? "cc 입력" : "";
+    const btn = { id, group, label, short, sub, dose, tone: selectedTone, created: Date.now() };
     localStorage.setItem(PREFIX_BTN + id, JSON.stringify(btn));
     customButtons.push(btn);
     closeSheet("addBtnSheet");
