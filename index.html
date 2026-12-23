@@ -726,6 +726,42 @@
     flex-wrap: wrap;
   }
 
+  /* Quick chips for intubation Fr / cm */
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .quick-chip {
+    border: 1.5px solid var(--line);
+    background: var(--fill);
+    color: var(--text);
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 120ms ease-out, background 120ms ease-out, border-color 120ms ease-out;
+  }
+
+  .quick-chip:active { transform: scale(0.95); }
+
+  .quick-chip.active {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #FFFFFF;
+  }
+
+  .intub-meta {
+    font-size: 12px;
+    color: var(--quiet);
+    margin-top: -6px;
+  }
+
   .tone-choice {
     width: 34px;
     height: 34px;
@@ -915,6 +951,49 @@
   </div>
 </div>
 
+<!-- Intubation Fr / cm Sheet -->
+<div id="intubSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="intubTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="intubTitle" class="sheet-title">Intubation 기록</h2>
+      <button class="icon-btn" type="button" data-close="intubSheet" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p id="intubTimeHint" class="intub-meta"></p>
+    <div>
+      <label class="field-label" for="intubFr">튜브 사이즈 (Fr)</label>
+      <div id="intubFrChips" class="chip-row">
+        <button class="quick-chip" type="button" data-fr="6.5">6.5 Fr</button>
+        <button class="quick-chip" type="button" data-fr="7.0">7.0 Fr</button>
+        <button class="quick-chip" type="button" data-fr="7.5">7.5 Fr</button>
+        <button class="quick-chip" type="button" data-fr="8.0">8.0 Fr</button>
+      </div>
+      <input id="intubFr" class="input" type="text" inputmode="decimal" placeholder="직접 입력 (예: 7.5)">
+    </div>
+    <div>
+      <label class="field-label" for="intubCm">고정 깊이 (cm)</label>
+      <div id="intubCmChips" class="chip-row">
+        <button class="quick-chip" type="button" data-cm="19">19 cm</button>
+        <button class="quick-chip" type="button" data-cm="20">20 cm</button>
+        <button class="quick-chip" type="button" data-cm="21">21 cm</button>
+        <button class="quick-chip" type="button" data-cm="22">22 cm</button>
+        <button class="quick-chip" type="button" data-cm="23">23 cm</button>
+        <button class="quick-chip" type="button" data-cm="24">24 cm</button>
+      </div>
+      <input id="intubCm" class="input" type="text" inputmode="decimal" placeholder="직접 입력 (예: 22)">
+    </div>
+    <div>
+      <label class="field-label" for="intubMemo">추가 메모 (선택)</label>
+      <input id="intubMemo" class="input" type="text" placeholder="예: 1회 성공, cuff 확인">
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-block" type="button" data-close="intubSheet">취소</button>
+      <button id="intubSave" class="btn-block primary" type="button">기록하기</button>
+    </div>
+  </div>
+</div>
+
 <!-- Add Custom Button Sheet -->
 <div id="addBtnSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="addBtnTitle">
   <div class="sheet">
@@ -1040,7 +1119,7 @@
     { id: "ahumur", group: "hyperk", label: "Humulin-R", short: "RI", sub: "10 IU", dose: "AHUMUR 10IU", tone: "blue" },
     { id: "fns1cp", group: "hyperk", label: "NS 100ml", short: "NS", sub: "100ml", dose: "FNS1CP 1bag", tone: "teal" },
     // other
-    { id: "intubation", group: "other", label: "Intubation", short: "E-tube", sub: "기도확보", dose: "", tone: "teal" },
+    { id: "intubation", group: "other", label: "Intubation", short: "E-tube", sub: "Fr · cm", dose: "", tone: "teal", special: "intubation" },
     { id: "iv_io", group: "other", label: "IV / IO", short: "IV", sub: "라인확보", dose: "", tone: "teal" },
     { id: "lab_bga", group: "other", label: "BGA/Lab", short: "BGA", sub: "채혈", dose: "", tone: "amber" },
     { id: "memo", group: "other", label: "메모", short: "", icon: "pencil", dose: "", tone: "gray", special: "memo" },
@@ -1066,6 +1145,8 @@
   let editingEventId = null;
   let selectedTone = "blue";
   let toastTimer = null;
+  let pendingIntubBtn = null;
+  let pendingIntubTs = null;
 
   // Ambu 6-second guide state
   let ambuEnabled = false;
@@ -1397,7 +1478,16 @@
     el.append(badge, name, timer);
 
     el.addEventListener("click", () => {
-      if (btn.special === "memo") {
+      if (btn.special === "intubation") {
+        pendingIntubBtn = btn;
+        pendingIntubTs = Date.now();
+        document.getElementById("intubTimeHint").textContent = `기록 시각: ${formatClock(pendingIntubTs)} (버튼 누른 시점으로 저장)`;
+        document.getElementById("intubFr").value = "";
+        document.getElementById("intubCm").value = "";
+        document.getElementById("intubMemo").value = "";
+        document.querySelectorAll("#intubFrChips .quick-chip, #intubCmChips .quick-chip").forEach(c => c.classList.remove("active"));
+        openSheet("intubSheet");
+      } else if (btn.special === "memo") {
         document.getElementById("memoInput").value = "";
         openSheet("memoSheet");
         setTimeout(() => document.getElementById("memoInput").focus(), 60);
@@ -1627,6 +1717,66 @@
 
   document.getElementById("btnUndo").addEventListener("click", undoLast);
   document.getElementById("toastUndo").addEventListener("click", undoLast);
+
+  // Intubation quick chips & save
+  document.querySelectorAll("#intubFrChips .quick-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      const val = chip.dataset.fr;
+      document.getElementById("intubFr").value = val;
+      document.querySelectorAll("#intubFrChips .quick-chip").forEach(c => c.classList.toggle("active", c === chip));
+    });
+  });
+  document.querySelectorAll("#intubCmChips .quick-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      const val = chip.dataset.cm;
+      document.getElementById("intubCm").value = val;
+      document.querySelectorAll("#intubCmChips .quick-chip").forEach(c => c.classList.toggle("active", c === chip));
+    });
+  });
+  document.getElementById("intubFr").addEventListener("input", (e) => {
+    const v = e.target.value.trim();
+    document.querySelectorAll("#intubFrChips .quick-chip").forEach(c => c.classList.toggle("active", c.dataset.fr === v));
+  });
+  document.getElementById("intubCm").addEventListener("input", (e) => {
+    const v = e.target.value.trim();
+    document.querySelectorAll("#intubCmChips .quick-chip").forEach(c => c.classList.toggle("active", c.dataset.cm === v));
+  });
+  document.getElementById("intubSave").addEventListener("click", () => {
+    if (!pendingIntubBtn) return;
+    const fr = document.getElementById("intubFr").value.trim().replace(/\s*fr$/i, "");
+    const cm = document.getElementById("intubCm").value.trim().replace(/\s*cm$/i, "");
+    const memo = document.getElementById("intubMemo").value.trim();
+    const parts = [];
+    if (fr) parts.push(`${fr} Fr`);
+    if (cm) parts.push(`${cm} cm 고정`);
+    if (memo) parts.push(memo);
+    const note = parts.join(" · ");
+    const ts = pendingIntubTs || Date.now();
+    const evt = {
+      id: `${ts}_${Math.random().toString(36).slice(2, 6)}`,
+      btnId: pendingIntubBtn.id,
+      label: pendingIntubBtn.label,
+      tone: pendingIntubBtn.tone,
+      role: pendingIntubBtn.role || "",
+      note,
+      ts
+    };
+    saveEvent(evt);
+    events.push(evt);
+    events.sort((a, b) => a.ts - b.ts);
+    lastCreatedId = evt.id;
+    if (!sessionStart) {
+      sessionStart = ts;
+      localStorage.setItem(KEY_START, String(sessionStart));
+    }
+    closeSheet("intubSheet");
+    renderButtons();
+    renderLog();
+    updateTimers();
+    showToast(`${evt.label}${note ? " · " + note : ""} 기록됨`, true);
+    pendingIntubBtn = null;
+    pendingIntubTs = null;
+  });
 
   document.getElementById("btnAmbuSound").addEventListener("click", () => {
     ambuSoundOn = !ambuSoundOn;
