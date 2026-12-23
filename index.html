@@ -908,6 +908,13 @@
 
     <div class="section-block">
       <div class="section-label">
+        <span>기본 수액</span>
+      </div>
+      <div id="gridFluid" class="btn-grid"></div>
+    </div>
+
+    <div class="section-block">
+      <div class="section-label">
         <span>처치 · 메모</span>
       </div>
       <div id="gridOther" class="btn-grid"></div>
@@ -1228,6 +1235,11 @@
     { id: "etomidate", group: "sedative", label: "Etomidate", short: "Etomi", sub: "진정제", dose: "IV", tone: "purple" },
     { id: "midazolam", group: "sedative", label: "Midazolam", short: "Midaz", sub: "진정제", dose: "IV", tone: "purple" },
     { id: "propofol", group: "sedative", label: "Propofol", short: "Propo", sub: "진정제", dose: "IV", tone: "purple" },
+    { id: "ultian", group: "sedative", label: "Ultian", short: "Ultian", sub: "remifentanil", dose: "remifentanil", tone: "purple" },
+    // basic fluids (opens dose sheet to enter cc)
+    { id: "fluid_ns", group: "fluid", label: "NS", short: "NS", sub: "cc 입력", dose: "cc", tone: "teal" },
+    { id: "fluid_5dw", group: "fluid", label: "5DW", short: "5DW", sub: "cc 입력", dose: "cc", tone: "teal" },
+    { id: "fluid_5ds", group: "fluid", label: "5DS", short: "5DS", sub: "cc 입력", dose: "cc", tone: "teal" },
     // hyperkalemia (matched from user's EMR photo)
     { id: "abivon", group: "hyperk", label: "Bicarbonate", short: "NaHCO₃", sub: "8.4%", dose: "A-BIVON 1.68g/20ml", tone: "blue" },
     { id: "atpnca", group: "hyperk", label: "Ca Gluconate", short: "Ca", sub: "20ml", dose: "A-TPNCA (FNS 1CP mix)", tone: "blue" },
@@ -1669,6 +1681,7 @@
       pressor: document.getElementById("gridPressor"),
       sedative: document.getElementById("gridSedative"),
       hyperk: document.getElementById("gridHyperk"),
+      fluid: document.getElementById("gridFluid"),
       other: document.getElementById("gridOther")
     };
     Object.values(groups).forEach(g => { g.innerHTML = ""; });
