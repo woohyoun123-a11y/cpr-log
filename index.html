@@ -1086,6 +1086,27 @@
   </div>
 </div>
 
+<!-- Drug Dose Input Sheet -->
+<div id="doseSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="doseTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="doseTitle" class="sheet-title">용량 입력</h2>
+      <button class="icon-btn" type="button" data-close="doseSheet" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p id="doseTimeHint" class="intub-meta"></p>
+    <div>
+      <label class="field-label" for="doseInput">용량 · 경로 · 메모</label>
+      <input id="doseInput" class="input" type="text" placeholder="예: 300mg IV, 20mg IV, 1amp">
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-block" type="button" data-close="doseSheet">취소</button>
+      <button id="doseSave" class="btn-block primary" type="button">기록하기</button>
+    </div>
+  </div>
+</div>
+
 <!-- Add Custom Button Sheet -->
 <div id="addBtnSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="addBtnTitle">
   <div class="sheet">
@@ -1252,6 +1273,8 @@
   let pendingClineTs = null;
   let selectedClineSide = "";
   let selectedClineSite = "";
+  let pendingDoseBtn = null;
+  let pendingDoseTs = null;
 
   // Ambu 6-second guide state
   let ambuEnabled = false;
@@ -1623,8 +1646,17 @@
         document.getElementById("newBtnDose").value = "";
         openSheet("addBtnSheet");
         setTimeout(() => document.getElementById("newBtnLabel").focus(), 60);
-      } else {
+      } else if (btn.role === "epi" || btn.group === "core" || btn.id === "lab_bga") {
         recordAction(btn);
+      } else {
+        pendingDoseBtn = btn;
+        pendingDoseTs = Date.now();
+        document.getElementById("doseTitle").textContent = btn.label;
+        document.getElementById("doseTimeHint").textContent = `기록 시각: ${formatClock(pendingDoseTs)} (버튼 누른 시점으로 저장)`;
+        const input = document.getElementById("doseInput");
+        input.value = btn.dose || "";
+        openSheet("doseSheet");
+        setTimeout(() => { input.focus(); input.select(); }, 60);
       }
     });
 
@@ -2028,6 +2060,43 @@
     showToast(`${evt.label}${note ? " · " + note : ""} 기록됨`, true);
     pendingClineBtn = null;
     pendingClineTs = null;
+  });
+
+  // Dose input sheet save (for all non-Epi drug buttons)
+  document.getElementById("doseSave").addEventListener("click", () => {
+    if (!pendingDoseBtn) return;
+    const note = document.getElementById("doseInput").value.trim();
+    const ts = pendingDoseTs || Date.now();
+    const evt = {
+      id: `${ts}_${Math.random().toString(36).slice(2, 6)}`,
+      btnId: pendingDoseBtn.id,
+      label: pendingDoseBtn.label,
+      tone: pendingDoseBtn.tone,
+      role: pendingDoseBtn.role || "",
+      note,
+      ts
+    };
+    saveEvent(evt);
+    events.push(evt);
+    events.sort((a, b) => a.ts - b.ts);
+    lastCreatedId = evt.id;
+    if (!sessionStart) {
+      sessionStart = ts;
+      localStorage.setItem(KEY_START, String(sessionStart));
+    }
+    closeSheet("doseSheet");
+    renderButtons();
+    renderLog();
+    updateTimers();
+    showToast(`${evt.label}${note ? " · " + note : ""} 기록됨`, true);
+    pendingDoseBtn = null;
+    pendingDoseTs = null;
+  });
+  document.getElementById("doseInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      document.getElementById("doseSave").click();
+    }
   });
 
   document.getElementById("btnAmbuSound").addEventListener("click", () => {
