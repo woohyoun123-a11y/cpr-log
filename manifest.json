@@ -1,0 +1,25 @@
+{
+  "name": "CPR 기록",
+  "short_name": "CPR 기록",
+  "description": "원탭으로 약물·리듬·Shock 시각을 기록하고 6초마다 암부백 알림을 주는 CPR 기록기",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F7F9",
+  "theme_color": "#111214",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

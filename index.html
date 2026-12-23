@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>CPR 기록</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#F6F7F9">
+
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F2F3F6;
+    --fill-strong: #E7E9EE;
+    --text: #111214;
+    --quiet: #646973;
+    --faint: #989EA8;
+    --key: #111214;
+    --on-key: #FFFFFF;
+
+    --red: #D92D20;
+    --red-soft: rgba(217, 45, 32, 0.11);
+    --amber: #C26700;
+    --amber-soft: rgba(217, 119, 6, 0.13);
+    --blue: #1D5BD6;
+    --blue-soft: rgba(29, 91, 214, 0.11);
+    --green: #12804A;
+    --green-soft: rgba(18, 128, 74, 0.12);
+    --purple: #6D3FD6;
+    --purple-soft: rgba(109, 63, 214, 0.11);
+    --teal: #0B7A75;
+    --teal-soft: rgba(11, 122, 117, 0.11);
+
+    --radius-card: 20px;
+    --radius-part: 14px;
+    --shadow-sheet: 0 8px 28px rgba(0, 0, 0, 0.16);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0F1013;
+      --card: #1A1C21;
+      --fill: rgba(255, 255, 255, 0.07);
+      --fill-strong: rgba(255, 255, 255, 0.13);
+      --text: #F4F5F7;
+      --quiet: #B0B5C0;
+      --faint: #777D88;
+      --key: #F4F5F7;
+      --on-key: #111214;
+
+      --red: #FF6B61;
+      --red-soft: rgba(255, 107, 97, 0.17);
+      --amber: #FFB04A;
+      --amber-soft: rgba(255, 176, 74, 0.17);
+      --blue: #6BA3FF;
+      --blue-soft: rgba(107, 163, 255, 0.17);
+      --green: #4BD68D;
+      --green-soft: rgba(75, 214, 141, 0.17);
+      --purple: #B092FF;
+      --purple-soft: rgba(176, 146, 255, 0.17);
+      --teal: #4CD4CD;
+      --teal-soft: rgba(76, 212, 205, 0.17);
+      --shadow-sheet: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  .app {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius-card);
+    padding: 16px;
+  }
+
+  /* Header card */
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .title-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .app-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .elapsed-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .elapsed-pill.active {
+    background: var(--red-soft);
+    color: var(--red);
+  }
+
+  .elapsed-pill.rosc {
+    background: var(--green-soft);
+    color: var(--green);
+  }
+
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .now-clock {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--quiet);
+    margin-right: 2px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 12px;
+    background: var(--fill);
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+  }
+
+  .icon-btn:active { transform: scale(0.95); opacity: 0.8; }
+
+  .glyph {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  /* 3-col recent stats (baby-tracker style) */
+  .recent-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat-cell {
+    background: var(--fill);
+    border-radius: var(--radius-part);
+    padding: 10px 8px;
+    text-align: center;
+    min-width: 0;
+    transition: background 180ms ease-out;
+  }
+
+  .stat-cell.warn {
+    background: var(--amber-soft);
+  }
+
+  .stat-cell.alert {
+    background: var(--red-soft);
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--quiet);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+  }
+
+  .stat-cell.warn .stat-label { color: var(--amber); }
+  .stat-cell.alert .stat-label { color: var(--red); }
+
+  .stat-value {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .stat-cell.warn .stat-value { color: var(--amber); }
+  .stat-cell.alert .stat-value { color: var(--red); }
+
+  .stat-sub {
+    font-size: 11px;
+    color: var(--quiet);
+    margin-top: 2px;
+    min-height: 14px;
+  }
+
+  /* Ambu 6s guide bar */
+  .ambu-bar {
+    margin-top: 10px;
+    background: var(--fill);
+    border-radius: var(--radius-part);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    transition: background 180ms ease-out, transform 160ms ease-out;
+  }
+
+  .ambu-bar.active {
+    background: var(--teal-soft);
+  }
+
+  .ambu-bar.beat {
+    background: var(--teal);
+    color: #FFFFFF;
+    transform: scale(1.015);
+  }
+
+  .ambu-bar.beat .ambu-sub,
+  .ambu-bar.beat .ambu-title {
+    color: #FFFFFF;
+  }
+
+  .ambu-left {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .ambu-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .ambu-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .ambu-bar.active .ambu-title {
+    color: var(--teal);
+  }
+
+  .ambu-sub {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+
+  .ambu-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(128, 128, 128, 0.22);
+    overflow: hidden;
+  }
+
+  .ambu-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--teal);
+    transition: width 100ms linear;
+  }
+
+  .ambu-bar.beat .ambu-fill {
+    background: #FFFFFF;
+  }
+
+  .ambu-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .ambu-chip {
+    border: none;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: transform 120ms ease-out;
+  }
+
+  .ambu-chip:active { transform: scale(0.95); }
+
+  .ambu-bar.beat .ambu-chip {
+    background: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+  }
+
+  /* Button grid sections */
+  .section-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+    margin: 2px 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .section-block + .section-block {
+    margin-top: 16px;
+  }
+
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 8px;
+  }
+
+  @media (min-width: 560px) {
+    .btn-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px 10px;
+    }
+  }
+
+  .action-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--text);
+    font-family: inherit;
+    min-width: 0;
+    transition: transform 110ms ease-out;
+  }
+
+  .action-btn:active {
+    transform: scale(0.92);
+  }
+
+  .circle-badge {
+    position: relative;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    transition: transform 140ms ease-out;
+  }
+
+  .circle-badge.flash {
+    transform: scale(1.1);
+  }
+
+  .count-chip {
+    position: absolute;
+    top: -3px;
+    right: -4px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--key);
+    color: var(--on-key);
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .btn-name {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--text);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .btn-timer {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--quiet);
+    line-height: 1.1;
+    min-height: 12px;
+  }
+
+  .tone-red .circle-badge { background: var(--red-soft); color: var(--red); }
+  .tone-amber .circle-badge { background: var(--amber-soft); color: var(--amber); }
+  .tone-blue .circle-badge { background: var(--blue-soft); color: var(--blue); }
+  .tone-green .circle-badge { background: var(--green-soft); color: var(--green); }
+  .tone-purple .circle-badge { background: var(--purple-soft); color: var(--purple); }
+  .tone-teal .circle-badge { background: var(--teal-soft); color: var(--teal); }
+  .tone-gray .circle-badge { background: var(--fill); color: var(--quiet); }
+
+  /* Code short mark inside circle */
+  .short-code {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  .short-sub {
+    font-size: 9px;
+    font-weight: 600;
+    opacity: 0.85;
+    margin-top: 1px;
+  }
+
+  /* Log card */
+  .log-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .log-title {
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .log-count {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+
+  .log-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pill-btn {
+    border: none;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 120ms ease-out;
+  }
+
+  .pill-btn:active { transform: scale(0.96); }
+
+  .pill-btn.primary {
+    background: var(--key);
+    color: var(--on-key);
+  }
+
+  .log-empty {
+    padding: 20px 8px;
+    text-align: center;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .log-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 8px;
+    border-radius: 12px;
+    cursor: pointer;
+    min-height: 46px;
+    transition: background 120ms ease-out, transform 120ms ease-out;
+  }
+
+  .log-row:active {
+    background: var(--fill);
+    transform: scale(0.99);
+  }
+
+  .log-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot-red { background: var(--red); }
+  .dot-amber { background: var(--amber); }
+  .dot-blue { background: var(--blue); }
+  .dot-green { background: var(--green); }
+  .dot-purple { background: var(--purple); }
+  .dot-teal { background: var(--teal); }
+  .dot-gray { background: var(--faint); }
+
+  .log-time {
+    font-size: 14px;
+    font-weight: 700;
+    width: 68px;
+    flex-shrink: 0;
+  }
+
+  .log-elapsed {
+    font-size: 12px;
+    color: var(--quiet);
+    width: 48px;
+    flex-shrink: 0;
+  }
+
+  .log-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .log-label {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .log-note {
+    font-size: 12px;
+    color: var(--quiet);
+    margin-top: 2px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(18px);
+    background: var(--key);
+    color: var(--on-key);
+    padding: 10px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    opacity: 0;
+    pointer-events: none;
+    box-shadow: var(--shadow-sheet);
+    transition: opacity 160ms ease-out, transform 160ms ease-out;
+    z-index: 50;
+    max-width: calc(100vw - 28px);
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+
+  .toast-undo {
+    border: none;
+    background: rgba(128, 128, 128, 0.28);
+    color: inherit;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  /* Sheet modal */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.42);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 60;
+    padding: 12px;
+  }
+
+  .backdrop.open { display: flex; }
+
+  .sheet {
+    width: 100%;
+    max-width: 480px;
+    background: var(--card);
+    border-radius: 22px;
+    padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+    box-shadow: var(--shadow-sheet);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .sheet-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .field-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  .input {
+    width: 100%;
+    height: 44px;
+    border: none;
+    border-radius: 12px;
+    background: var(--fill);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+    padding: 0 12px;
+    outline: none;
+  }
+
+  .input:focus {
+    box-shadow: 0 0 0 2px var(--key);
+  }
+
+  .tone-picker {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tone-choice {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+  }
+
+  .tone-choice.selected {
+    border-color: var(--key);
+  }
+
+  .sheet-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .btn-block {
+    flex: 1;
+    height: 46px;
+    border: none;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    background: var(--fill);
+    color: var(--text);
+    transition: transform 120ms ease-out;
+  }
+
+  .btn-block:active { transform: scale(0.97); }
+  .btn-block.primary { background: var(--key); color: var(--on-key); }
+  .btn-block.danger { background: var(--red-soft); color: var(--red); }
+
+  .hint-text {
+    margin: 0;
+    font-size: 13px;
+    color: var(--quiet);
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="glyph-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="glyph-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+  <symbol id="glyph-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="glyph-pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="glyph-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+</svg>
+
+<div class="app">
+  <!-- Header & Recent Elapsed Card -->
+  <section class="card">
+    <div class="top-row">
+      <div class="title-wrap">
+        <h1 class="app-title">CPR 기록</h1>
+        <span id="elapsedPill" class="elapsed-pill">대기 중</span>
+      </div>
+      <div class="header-right">
+        <span id="nowClock" class="now-clock">00:00:00</span>
+        <button id="btnUndo" class="icon-btn" type="button" title="되돌리기" aria-label="마지막 기록 되돌리기">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-rotate-ccw"></use></svg>
+        </button>
+        <button id="btnReset" class="icon-btn" type="button" title="새 기록 시작" aria-label="기록 초기화">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-trash"></use></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="recent-grid">
+      <div id="statEpi" class="stat-cell">
+        <div class="stat-label">최근 Epi</div>
+        <div id="statEpiVal" class="stat-value">-</div>
+        <div id="statEpiSub" class="stat-sub">3~5분 간격</div>
+      </div>
+      <div id="statShock" class="stat-cell">
+        <div class="stat-label">최근 Shock</div>
+        <div id="statShockVal" class="stat-value">-</div>
+        <div id="statShockSub" class="stat-sub">제세동</div>
+      </div>
+      <div id="statRhythm" class="stat-cell">
+        <div class="stat-label">최근 Rhythm</div>
+        <div id="statRhythmVal" class="stat-value">-</div>
+        <div id="statRhythmSub" class="stat-sub">2분 간격</div>
+      </div>
+    </div>
+
+    <div id="ambuBar" class="ambu-bar">
+      <div class="ambu-left">
+        <div class="ambu-top">
+          <span id="ambuTitle" class="ambu-title">암부백 6초 알림</span>
+          <span id="ambuSub" class="ambu-sub">CPR 시작 시 자동</span>
+        </div>
+        <div class="ambu-track">
+          <div id="ambuFill" class="ambu-fill"></div>
+        </div>
+      </div>
+      <div class="ambu-controls">
+        <button id="btnAmbuSound" class="ambu-chip" type="button" aria-label="알림음 켜기 끄기">소리 ON</button>
+        <button id="btnAmbuToggle" class="ambu-chip" type="button" aria-label="암부 알림 켜기 끄기">꺼짐</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- One-Tap Button Grid Card -->
+  <section class="card">
+    <div class="section-block">
+      <div class="section-label">
+        <span>CPR · 리듬</span>
+      </div>
+      <div id="gridCore" class="btn-grid"></div>
+    </div>
+
+    <div class="section-block">
+      <div class="section-label">
+        <span>ACLS 약물</span>
+      </div>
+      <div id="gridAcls" class="btn-grid"></div>
+    </div>
+
+    <div class="section-block">
+      <div class="section-label">
+        <span>Hyperkalemia CPR</span>
+      </div>
+      <div id="gridHyperk" class="btn-grid"></div>
+    </div>
+
+    <div class="section-block">
+      <div class="section-label">
+        <span>처치 · 메모</span>
+      </div>
+      <div id="gridOther" class="btn-grid"></div>
+    </div>
+  </section>
+
+  <!-- Timeline Log Card -->
+  <section class="card">
+    <div class="log-head">
+      <div class="log-title">
+        <span>타임라인</span>
+        <span id="logCount" class="log-count">0건</span>
+      </div>
+      <div class="log-actions">
+        <button id="btnCopy" class="pill-btn primary" type="button">요약 보기</button>
+        <a id="btnExport" class="pill-btn" href="#" download="cpr-log.txt">저장</a>
+      </div>
+    </div>
+    <div id="logContainer" class="log-list">
+      <div class="log-empty">버튼을 탭하면 현재 시간이 바로 기록됩니다.</div>
+    </div>
+  </section>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast" role="status" aria-live="polite">
+  <span id="toastText"></span>
+  <button id="toastUndo" class="toast-undo" type="button">취소</button>
+</div>
+
+<!-- Memo Sheet -->
+<div id="memoSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="memoTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="memoTitle" class="sheet-title">메모 기록</h2>
+      <button class="icon-btn" type="button" data-close="memoSheet" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div>
+      <label class="field-label" for="memoInput">내용</label>
+      <input id="memoInput" class="input" type="text" placeholder="예: K+ 7.2, VF 확인, ROSC 후 BP 90/60">
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-block" type="button" data-close="memoSheet">취소</button>
+      <button id="memoSave" class="btn-block primary" type="button">기록하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Custom Button Sheet -->
+<div id="addBtnSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="addBtnTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="addBtnTitle" class="sheet-title">버튼 추가</h2>
+      <button class="icon-btn" type="button" data-close="addBtnSheet" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div>
+      <label class="field-label" for="newBtnLabel">이름</label>
+      <input id="newBtnLabel" class="input" type="text" placeholder="예: Magnesium">
+    </div>
+    <div>
+      <label class="field-label" for="newBtnShort">원형 짧은 표기 (선택)</label>
+      <input id="newBtnShort" class="input" type="text" maxlength="6" placeholder="예: Mg">
+    </div>
+    <div>
+      <label class="field-label" for="newBtnDose">기본 용량/코드 (선택)</label>
+      <input id="newBtnDose" class="input" type="text" placeholder="예: 2g IV">
+    </div>
+    <div>
+      <span class="field-label">색상</span>
+      <div id="tonePicker" class="tone-picker"></div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-block" type="button" data-close="addBtnSheet">취소</button>
+      <button id="addBtnSave" class="btn-block primary" type="button">추가</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Log Item Sheet -->
+<div id="editLogSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="editLogTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="editLogTitle" class="sheet-title">기록 수정</h2>
+      <button class="icon-btn" type="button" data-close="editLogSheet" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div>
+      <label class="field-label" for="editLogTime">시각 (HH:MM:SS)</label>
+      <input id="editLogTime" class="input" type="text" placeholder="09:12:30">
+    </div>
+    <div>
+      <label class="field-label" for="editLogNote">용량 · 메모</label>
+      <input id="editLogNote" class="input" type="text" placeholder="예: 1mg IV, 200J, V-Fib">
+    </div>
+    <div class="sheet-actions">
+      <button id="editLogDelete" class="btn-block danger" type="button">삭제</button>
+      <button id="editLogSave" class="btn-block primary" type="button">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- Export Text Sheet (for press-and-hold copy on mobile) -->
+<div id="exportSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="exportTitle" class="sheet-title">EMR 기록 텍스트</h2>
+      <button class="icon-btn" type="button" data-close="exportSheet" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p class="hint-text">아래 내용을 길게 눌러 전체 선택 후 복사하세요.</p>
+    <textarea id="exportTextarea" class="input" readonly style="height: 220px; padding: 12px; font-family: 'JetBrains Mono', Pretendard, monospace; font-size: 13px; line-height: 1.5; resize: none; user-select: text; -webkit-user-select: text;"></textarea>
+    <div class="sheet-actions">
+      <button class="btn-block primary" type="button" data-close="exportSheet">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reset Confirm Sheet -->
+<div id="resetSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="resetTitle" class="sheet-title">새 CPR 기록 시작</h2>
+      <button class="icon-btn" type="button" data-close="resetSheet" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p class="hint-text">현재 타임라인 기록을 모두 지우고 처음부터 다시 시작합니다. 추가한 커스텀 버튼은 유지됩니다. 지우기 전에 복사/저장이 필요하면 취소를 눌러 주세요.</p>
+    <div class="sheet-actions">
+      <button class="btn-block" type="button" data-close="resetSheet">취소</button>
+      <button id="resetConfirm" class="btn-block danger" type="button">기록 비우기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const PREFIX_EVT = "cpr_evt_";
+  const PREFIX_BTN = "cpr_btn_";
+  const KEY_START = "cpr_session_start";
+  const KEY_ROSC = "cpr_session_rosc";
+  const KEY_END = "cpr_session_end";
+  const KEY_AMBU_SOUND = "cpr_ambu_sound";
+  const AMBU_INTERVAL_MS = 6000;
+
+  const DEFAULT_BUTTONS = [
+    // core
+    { id: "cpr_start", group: "core", label: "CPR 시작", short: "CPR", sub: "START", dose: "", tone: "red", role: "start" },
+    { id: "rhythm", group: "core", label: "Rhythm", short: "RHY", sub: "리듬확인", dose: "", tone: "amber", role: "rhythm" },
+    { id: "shock", group: "core", label: "Shock", short: "J", sub: "제세동", dose: "200J", tone: "red", role: "shock" },
+    { id: "rosc", group: "core", label: "ROSC", short: "ROSC", sub: "회복", dose: "", tone: "green", role: "rosc" },
+    { id: "cpr_end", group: "core", label: "CPR 종료", short: "END", sub: "종료", dose: "", tone: "gray", role: "end" },
+    // acls
+    { id: "epi", group: "acls", label: "Epinephrine", short: "Epi", sub: "1mg", dose: "1mg IV (AADREN)", tone: "red", role: "epi" },
+    { id: "amio", group: "acls", label: "Amiodarone", short: "Amio", sub: "300/150", dose: "300mg IV", tone: "purple" },
+    { id: "atropine", group: "acls", label: "Atropine", short: "Atro", sub: "0.5/1", dose: "0.5mg IV", tone: "purple" },
+    { id: "lido", group: "acls", label: "Lidocaine", short: "Lido", sub: "1~1.5/kg", dose: "IV", tone: "purple" },
+    // hyperkalemia (matched from user's EMR photo)
+    { id: "abivon", group: "hyperk", label: "Bicarbonate", short: "NaHCO₃", sub: "3amp", dose: "ABIVON 3amp", tone: "blue" },
+    { id: "atpnca", group: "hyperk", label: "Ca Gluconate", short: "Ca", sub: "1amp", dose: "ATPNCA 1amp", tone: "blue" },
+    { id: "f50dw", group: "hyperk", label: "Dextrose 50%", short: "D50W", sub: "0.5bt", dose: "F50DW1CB 0.5bt", tone: "blue" },
+    { id: "ahumur", group: "hyperk", label: "Humulin-R", short: "RI", sub: "10 IU", dose: "AHUMUR 10IU", tone: "blue" },
+    { id: "fns1cp", group: "hyperk", label: "NS 100ml", short: "NS", sub: "100ml", dose: "FNS1CP 1bag", tone: "teal" },
+    // other
+    { id: "intubation", group: "other", label: "Intubation", short: "E-tube", sub: "기도확보", dose: "", tone: "teal" },
+    { id: "iv_io", group: "other", label: "IV / IO", short: "IV", sub: "라인확보", dose: "", tone: "teal" },
+    { id: "lab_bga", group: "other", label: "BGA/Lab", short: "BGA", sub: "채혈", dose: "", tone: "amber" },
+    { id: "memo", group: "other", label: "메모", short: "", icon: "pencil", dose: "", tone: "gray", special: "memo" },
+    { id: "add_btn", group: "other", label: "버튼 추가", short: "", icon: "plus", dose: "", tone: "gray", special: "add" }
+  ];
+
+  const TONES = ["red", "blue", "purple", "teal", "amber", "green"];
+  const TONE_CSS = {
+    red: "var(--red)",
+    blue: "var(--blue)",
+    purple: "var(--purple)",
+    teal: "var(--teal)",
+    amber: "var(--amber)",
+    green: "var(--green)"
+  };
+
+  let events = [];
+  let customButtons = [];
+  let sessionStart = null;
+  let sessionRosc = null;
+  let sessionEnd = null;
+  let lastCreatedId = null;
+  let editingEventId = null;
+  let selectedTone = "blue";
+  let toastTimer = null;
+
+  // Ambu 6-second guide state
+  let ambuEnabled = false;
+  let ambuSoundOn = true;
+  let ambuAnchor = null;
+  let ambuLastBeat = -1;
+  let ambuCount = 0;
+  let audioCtx = null;
+
+  function playAmbuBeep() {
+    if (!ambuSoundOn) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.28, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.21);
+    } catch (_) {}
+  }
+
+  function triggerAmbuAlert() {
+    ambuCount += 1;
+    playAmbuBeep();
+    try {
+      if (navigator.vibrate) navigator.vibrate([120]);
+    } catch (_) {}
+    const bar = document.getElementById("ambuBar");
+    const title = document.getElementById("ambuTitle");
+    if (bar && title) {
+      bar.classList.add("beat");
+      title.textContent = `암부백 짜기! (#${ambuCount})`;
+      setTimeout(() => {
+        bar.classList.remove("beat");
+      }, 900);
+    }
+  }
+
+  function setAmbuRunning(on, anchorTs) {
+    ambuEnabled = on;
+    if (on) {
+      ambuAnchor = anchorTs || Date.now();
+      ambuLastBeat = Math.floor((Date.now() - ambuAnchor) / AMBU_INTERVAL_MS);
+      if (Date.now() - ambuAnchor < 400) {
+        triggerAmbuAlert();
+        ambuLastBeat = 0;
+      }
+    } else {
+      ambuAnchor = null;
+      ambuLastBeat = -1;
+      ambuCount = 0;
+    }
+    updateAmbuUI();
+  }
+
+  function updateAmbuUI() {
+    const bar = document.getElementById("ambuBar");
+    const title = document.getElementById("ambuTitle");
+    const sub = document.getElementById("ambuSub");
+    const fill = document.getElementById("ambuFill");
+    const btnToggle = document.getElementById("btnAmbuToggle");
+    const btnSound = document.getElementById("btnAmbuSound");
+    if (!bar) return;
+
+    btnSound.textContent = ambuSoundOn ? "소리 ON" : "소리 OFF";
+    btnToggle.textContent = ambuEnabled ? "중지" : "시작";
+
+    if (!ambuEnabled || !ambuAnchor) {
+      bar.classList.remove("active", "beat");
+      title.textContent = "암부백 6초 알림";
+      sub.textContent = sessionEnd ? "CPR 종료됨" : (sessionRosc ? "ROSC로 중지됨" : "CPR 시작 시 자동");
+      fill.style.width = "0%";
+      return;
+    }
+
+    const elapsed = Math.max(0, Date.now() - ambuAnchor);
+    const beatIdx = Math.floor(elapsed / AMBU_INTERVAL_MS);
+    if (beatIdx > ambuLastBeat) {
+      ambuLastBeat = beatIdx;
+      triggerAmbuAlert();
+    }
+
+    const within = elapsed % AMBU_INTERVAL_MS;
+    const leftSec = Math.ceil((AMBU_INTERVAL_MS - within) / 1000);
+    const pct = Math.min(100, (within / AMBU_INTERVAL_MS) * 100);
+
+    bar.classList.add("active");
+    if (!bar.classList.contains("beat")) {
+      title.textContent = `다음 암부 ${leftSec}초`;
+    }
+    sub.textContent = `분당 10회 · ${ambuCount}회`;
+    fill.style.width = `${pct}%`;
+  }
+
+  // Storage helpers (per-item keys so concurrent updates never clobber)
+  function loadState() {
+    events = [];
+    customButtons = [];
+    sessionStart = null;
+    sessionRosc = null;
+    sessionEnd = null;
+
+    const rawStart = localStorage.getItem(KEY_START);
+    if (rawStart) {
+      const n = Number(rawStart);
+      if (Number.isFinite(n) && n > 0) sessionStart = n;
+    }
+    const rawRosc = localStorage.getItem(KEY_ROSC);
+    if (rawRosc) {
+      const n = Number(rawRosc);
+      if (Number.isFinite(n) && n > 0) sessionRosc = n;
+    }
+    const rawEnd = localStorage.getItem(KEY_END);
+    if (rawEnd) {
+      const n = Number(rawEnd);
+      if (Number.isFinite(n) && n > 0) sessionEnd = n;
+    }
+    const rawSound = localStorage.getItem(KEY_AMBU_SOUND);
+    if (rawSound === "0") ambuSoundOn = false;
+    else if (rawSound === "1") ambuSoundOn = true;
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.startsWith(PREFIX_EVT)) {
+        try {
+          const item = JSON.parse(localStorage.getItem(k));
+          if (item && item.id && item.ts) events.push(item);
+        } catch (_) {}
+      } else if (k.startsWith(PREFIX_BTN)) {
+        try {
+          const b = JSON.parse(localStorage.getItem(k));
+          if (b && b.id && b.label) customButtons.push(b);
+        } catch (_) {}
+      }
+    }
+    events.sort((a, b) => b.ts - a.ts);
+    customButtons.sort((a, b) => (a.created || 0) - (b.created || 0));
+  }
+
+  function saveEvent(evt) {
+    localStorage.setItem(PREFIX_EVT + evt.id, JSON.stringify(evt));
+  }
+
+  function deleteEvent(id) {
+    localStorage.removeItem(PREFIX_EVT + id);
+    events = events.filter(e => e.id !== id);
+  }
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function formatClock(ts) {
+    const d = new Date(ts);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  function formatDateYMD(ts) {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function formatDur(ms) {
+    const sec = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return `${h}:${pad(m)}:${pad(s)}`;
+    return `${pad(m)}:${pad(s)}`;
+  }
+
+  function formatAgo(ms) {
+    const sec = Math.max(0, Math.floor(ms / 1000));
+    if (sec < 60) return `${sec}초 전`;
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    if (m >= 60) return `${Math.floor(m / 60)}시간 ${m % 60}분 전`;
+    return `${m}분 ${pad(s)}초 전`;
+  }
+
+  function allButtons() {
+    const merged = DEFAULT_BUTTONS.slice();
+    const specialIdx = merged.findIndex(b => b.id === "memo");
+    if (specialIdx >= 0 && customButtons.length) {
+      merged.splice(specialIdx, 0, ...customButtons);
+    }
+    return merged;
+  }
+
+  function showToast(text, allowUndo) {
+    const el = document.getElementById("toast");
+    document.getElementById("toastText").textContent = text;
+    document.getElementById("toastUndo").style.display = allowUndo ? "inline-flex" : "none";
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+  }
+
+  function recordAction(btn, customNote) {
+    const now = Date.now();
+    const id = `${now}_${Math.random().toString(36).slice(2, 6)}`;
+    const evt = {
+      id,
+      btnId: btn.id,
+      role: btn.role || "",
+      label: btn.label,
+      note: customNote !== undefined ? customNote : (btn.dose || ""),
+      tone: btn.tone || "gray",
+      ts: now
+    };
+
+    if (!sessionStart || btn.role === "start") {
+      if (!sessionStart || btn.role === "start") {
+        sessionStart = now;
+        localStorage.setItem(KEY_START, String(sessionStart));
+      }
+    }
+    if (btn.role === "start") {
+      sessionRosc = null;
+      sessionEnd = null;
+      localStorage.removeItem(KEY_ROSC);
+      localStorage.removeItem(KEY_END);
+      setAmbuRunning(true, now);
+    }
+    if (btn.role === "rosc") {
+      sessionRosc = now;
+      localStorage.setItem(KEY_ROSC, String(sessionRosc));
+      setAmbuRunning(false);
+    }
+    if (btn.role === "end") {
+      sessionEnd = now;
+      localStorage.setItem(KEY_END, String(sessionEnd));
+      setAmbuRunning(false);
+    }
+
+    saveEvent(evt);
+    events.unshift(evt);
+    lastCreatedId = id;
+
+    // Visual flash on button circle
+    const badge = document.querySelector(`[data-btn-id="${btn.id}"] .circle-badge`);
+    if (badge) {
+      badge.classList.remove("flash");
+      void badge.offsetWidth;
+      badge.classList.add("flash");
+      setTimeout(() => badge.classList.remove("flash"), 160);
+    }
+
+    renderButtons();
+    renderLog();
+    updateTimers();
+    showToast(`${btn.label} · ${formatClock(now)}`, true);
+  }
+
+  function undoLast() {
+    if (!lastCreatedId && !events.length) return;
+    const targetId = lastCreatedId || events[0].id;
+    const found = events.find(e => e.id === targetId);
+    if (!found) return;
+    deleteEvent(targetId);
+    lastCreatedId = events.length ? events[0].id : null;
+    if (found.role === "rosc" && !events.some(e => e.role === "rosc")) {
+      sessionRosc = null;
+      localStorage.removeItem(KEY_ROSC);
+    }
+    if (found.role === "end" && !events.some(e => e.role === "end")) {
+      sessionEnd = null;
+      localStorage.removeItem(KEY_END);
+      if (sessionStart && !sessionRosc) setAmbuRunning(true, sessionStart);
+    }
+    renderButtons();
+    renderLog();
+    updateTimers();
+    showToast(`삭제됨: ${found.label}`, false);
+  }
+
+  function makeButtonEl(btn) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = `action-btn tone-${btn.tone || "gray"}`;
+    el.dataset.btnId = btn.id;
+
+    const count = events.filter(e => e.btnId === btn.id).length;
+    const lastEvt = events.find(e => e.btnId === btn.id);
+
+    const badge = document.createElement("div");
+    badge.className = "circle-badge";
+
+    if (btn.icon) {
+      badge.innerHTML = `<svg class="glyph" width="22" height="22" aria-hidden="true"><use href="#glyph-${btn.icon}"></use></svg>`;
+    } else {
+      const code = document.createElement("span");
+      code.className = "short-code";
+      code.textContent = btn.short || btn.label.slice(0, 4);
+      badge.appendChild(code);
+      if (btn.sub) {
+        const sub = document.createElement("span");
+        sub.className = "short-sub";
+        sub.textContent = btn.sub;
+        badge.appendChild(sub);
+      }
+    }
+
+    if (count > 0 && !btn.special) {
+      const chip = document.createElement("span");
+      chip.className = "count-chip";
+      chip.textContent = count;
+      badge.appendChild(chip);
+    }
+
+    const name = document.createElement("div");
+    name.className = "btn-name";
+    name.textContent = btn.label;
+
+    const timer = document.createElement("div");
+    timer.className = "btn-timer";
+    timer.dataset.timerFor = btn.id;
+    timer.textContent = lastEvt && !btn.special ? formatDur(Date.now() - lastEvt.ts) : "";
+
+    el.append(badge, name, timer);
+
+    el.addEventListener("click", () => {
+      if (btn.special === "memo") {
+        document.getElementById("memoInput").value = "";
+        openSheet("memoSheet");
+        setTimeout(() => document.getElementById("memoInput").focus(), 60);
+      } else if (btn.special === "add") {
+        document.getElementById("newBtnLabel").value = "";
+        document.getElementById("newBtnShort").value = "";
+        document.getElementById("newBtnDose").value = "";
+        openSheet("addBtnSheet");
+        setTimeout(() => document.getElementById("newBtnLabel").focus(), 60);
+      } else {
+        recordAction(btn);
+      }
+    });
+
+    return el;
+  }
+
+  function renderButtons() {
+    const groups = {
+      core: document.getElementById("gridCore"),
+      acls: document.getElementById("gridAcls"),
+      hyperk: document.getElementById("gridHyperk"),
+      other: document.getElementById("gridOther")
+    };
+    Object.values(groups).forEach(g => { g.innerHTML = ""; });
+
+    allButtons().forEach(btn => {
+      const container = groups[btn.group] || groups.other;
+      container.appendChild(makeButtonEl(btn));
+    });
+  }
+
+  function buildExportText() {
+    const base = events.slice().sort((a, b) => a.ts - b.ts);
+    if (!base.length) return "";
+    const dateStr = formatDateYMD(base[0].ts);
+    const lines = [`[CPR 기록] ${dateStr}`];
+    if (sessionStart) lines.push(`시작 시각: ${formatClock(sessionStart)}`);
+    if (sessionRosc) lines.push(`ROSC 시각: ${formatClock(sessionRosc)} (경과 ${formatDur(sessionRosc - (sessionStart || base[0].ts))})`);
+    if (sessionEnd) lines.push(`종료 시각: ${formatClock(sessionEnd)} (경과 ${formatDur(sessionEnd - (sessionStart || base[0].ts))})`);
+    lines.push("");
+    base.forEach(e => {
+      const el = sessionStart ? `+${formatDur(e.ts - sessionStart)}` : "";
+      const note = e.note ? ` (${e.note})` : "";
+      lines.push(`${formatClock(e.ts)} ${el}  ${e.label}${note}`);
+    });
+    return lines.join("\n");
+  }
+
+  function updateExportLink() {
+    const link = document.getElementById("btnExport");
+    const txt = buildExportText();
+    if (!txt) {
+      link.style.opacity = "0.45";
+      link.setAttribute("href", "#");
+      return;
+    }
+    link.style.opacity = "1";
+    const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+    const prev = link.dataset.blobUrl;
+    if (prev) URL.revokeObjectURL(prev);
+    const url = URL.createObjectURL(blob);
+    link.dataset.blobUrl = url;
+    link.href = url;
+    const d = events.length ? formatDateYMD(events[0].ts) : "log";
+    link.download = `cpr-${d}.txt`;
+  }
+
+  function renderLog() {
+    const container = document.getElementById("logContainer");
+    document.getElementById("logCount").textContent = `${events.length}건`;
+    updateExportLink();
+
+    if (!events.length) {
+      container.innerHTML = `<div class="log-empty">버튼을 탭하면 현재 시간이 바로 기록됩니다.</div>`;
+      return;
+    }
+
+    container.innerHTML = "";
+    events.forEach(evt => {
+      const row = document.createElement("div");
+      row.className = "log-row";
+
+      const dot = document.createElement("span");
+      dot.className = `log-dot dot-${evt.tone || "gray"}`;
+
+      const time = document.createElement("span");
+      time.className = "log-time";
+      time.textContent = formatClock(evt.ts);
+
+      const elapsed = document.createElement("span");
+      elapsed.className = "log-elapsed";
+      elapsed.textContent = sessionStart ? `+${formatDur(evt.ts - sessionStart)}` : "";
+
+      const body = document.createElement("div");
+      body.className = "log-body";
+
+      const label = document.createElement("div");
+      label.className = "log-label";
+      label.textContent = evt.label;
+      body.appendChild(label);
+
+      if (evt.note) {
+        const note = document.createElement("div");
+        note.className = "log-note";
+        note.textContent = evt.note;
+        body.appendChild(note);
+      }
+
+      row.append(dot, time, elapsed, body);
+      row.addEventListener("click", () => {
+        editingEventId = evt.id;
+        document.getElementById("editLogTitle").textContent = evt.label;
+        document.getElementById("editLogTime").value = formatClock(evt.ts);
+        document.getElementById("editLogNote").value = evt.note || "";
+        openSheet("editLogSheet");
+      });
+      container.appendChild(row);
+    });
+  }
+
+  function updateTimers() {
+    const now = Date.now();
+    document.getElementById("nowClock").textContent = formatClock(now);
+
+    const pill = document.getElementById("elapsedPill");
+    if (sessionEnd) {
+      pill.className = "elapsed-pill";
+      pill.textContent = `종료 ${formatDur(sessionEnd - (sessionStart || sessionEnd))}`;
+    } else if (sessionRosc) {
+      pill.className = "elapsed-pill rosc";
+      pill.innerHTML = `<span class="pulse-dot"></span>ROSC ${formatDur(sessionRosc - (sessionStart || sessionRosc))}`;
+    } else if (sessionStart) {
+      pill.className = "elapsed-pill active";
+      pill.innerHTML = `<span class="pulse-dot"></span>경과 ${formatDur(now - sessionStart)}`;
+    } else {
+      pill.className = "elapsed-pill";
+      pill.textContent = "대기 중";
+    }
+
+    // Recent Epi
+    const lastEpi = events.find(e => e.role === "epi" || e.btnId === "epi");
+    const epiCell = document.getElementById("statEpi");
+    if (lastEpi) {
+      const diff = now - lastEpi.ts;
+      document.getElementById("statEpiVal").textContent = formatAgo(diff);
+      document.getElementById("statEpiSub").textContent = formatClock(lastEpi.ts);
+      epiCell.className = diff >= 240000 ? "stat-cell alert" : diff >= 180000 ? "stat-cell warn" : "stat-cell";
+    } else {
+      document.getElementById("statEpiVal").textContent = "-";
+      document.getElementById("statEpiSub").textContent = "3~5분 간격";
+      epiCell.className = "stat-cell";
+    }
+
+    // Recent Shock
+    const lastShock = events.find(e => e.role === "shock" || e.btnId === "shock");
+    const shockCell = document.getElementById("statShock");
+    if (lastShock) {
+      const diff = now - lastShock.ts;
+      document.getElementById("statShockVal").textContent = formatAgo(diff);
+      document.getElementById("statShockSub").textContent = formatClock(lastShock.ts);
+      shockCell.className = "stat-cell";
+    } else {
+      document.getElementById("statShockVal").textContent = "-";
+      document.getElementById("statShockSub").textContent = "제세동";
+      shockCell.className = "stat-cell";
+    }
+
+    // Recent Rhythm
+    const lastRhy = events.find(e => e.role === "rhythm" || e.btnId === "rhythm");
+    const rhyCell = document.getElementById("statRhythm");
+    if (lastRhy) {
+      const diff = now - lastRhy.ts;
+      document.getElementById("statRhythmVal").textContent = formatAgo(diff);
+      document.getElementById("statRhythmSub").textContent = formatClock(lastRhy.ts);
+      rhyCell.className = diff >= 120000 ? "stat-cell warn" : "stat-cell";
+    } else {
+      document.getElementById("statRhythmVal").textContent = "-";
+      document.getElementById("statRhythmSub").textContent = "2분 간격";
+      rhyCell.className = "stat-cell";
+    }
+
+    // Button elapsed captions
+    document.querySelectorAll("[data-timer-for]").forEach(el => {
+      const id = el.dataset.timerFor;
+      const last = events.find(e => e.btnId === id);
+      el.textContent = last ? formatDur(now - last.ts) : "";
+    });
+  }
+
+  function openSheet(id) {
+    document.getElementById(id).classList.add("open");
+  }
+
+  function closeSheet(id) {
+    document.getElementById(id).classList.remove("open");
+  }
+
+  function renderTonePicker() {
+    const wrap = document.getElementById("tonePicker");
+    wrap.innerHTML = "";
+    TONES.forEach(t => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `tone-choice${t === selectedTone ? " selected" : ""}`;
+      b.style.background = TONE_CSS[t];
+      b.setAttribute("aria-label", t);
+      b.addEventListener("click", () => {
+        selectedTone = t;
+        renderTonePicker();
+      });
+      wrap.appendChild(b);
+    });
+  }
+
+  // Event bindings
+  document.querySelectorAll("[data-close]").forEach(b => {
+    b.addEventListener("click", () => closeSheet(b.dataset.close));
+  });
+
+  document.querySelectorAll(".backdrop").forEach(bd => {
+    bd.addEventListener("click", e => {
+      if (e.target === bd) bd.classList.remove("open");
+    });
+  });
+
+  document.getElementById("btnUndo").addEventListener("click", undoLast);
+  document.getElementById("toastUndo").addEventListener("click", undoLast);
+
+  document.getElementById("btnAmbuSound").addEventListener("click", () => {
+    ambuSoundOn = !ambuSoundOn;
+    localStorage.setItem(KEY_AMBU_SOUND, ambuSoundOn ? "1" : "0");
+    if (ambuSoundOn) playAmbuBeep();
+    updateAmbuUI();
+  });
+
+  document.getElementById("btnAmbuToggle").addEventListener("click", () => {
+    setAmbuRunning(!ambuEnabled, Date.now());
+  });
+
+  document.getElementById("btnReset").addEventListener("click", () => {
+    if (!events.length && !sessionStart) return;
+    openSheet("resetSheet");
+  });
+
+  document.getElementById("resetConfirm").addEventListener("click", () => {
+    const toRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith(PREFIX_EVT) || k === KEY_START || k === KEY_ROSC || k === KEY_END)) toRemove.push(k);
+    }
+    toRemove.forEach(k => localStorage.removeItem(k));
+    events = [];
+    sessionStart = null;
+    sessionRosc = null;
+    sessionEnd = null;
+    lastCreatedId = null;
+    setAmbuRunning(false);
+    closeSheet("resetSheet");
+    renderButtons();
+    renderLog();
+    updateTimers();
+    showToast("기록을 비웠어요", false);
+  });
+
+  document.getElementById("memoSave").addEventListener("click", () => {
+    const txt = document.getElementById("memoInput").value.trim();
+    if (!txt) return;
+    recordAction({ id: "memo", label: "메모", tone: "gray" }, txt);
+    closeSheet("memoSheet");
+  });
+
+  document.getElementById("addBtnSave").addEventListener("click", () => {
+    const label = document.getElementById("newBtnLabel").value.trim();
+    if (!label) return;
+    const short = document.getElementById("newBtnShort").value.trim() || label.slice(0, 4);
+    const dose = document.getElementById("newBtnDose").value.trim();
+    const id = `custom_${Date.now()}`;
+    const btn = { id, group: "other", label, short, sub: "", dose, tone: selectedTone, created: Date.now() };
+    localStorage.setItem(PREFIX_BTN + id, JSON.stringify(btn));
+    customButtons.push(btn);
+    closeSheet("addBtnSheet");
+    renderButtons();
+    showToast(`버튼 추가: ${label}`, false);
+  });
+
+  document.getElementById("editLogSave").addEventListener("click", () => {
+    const evt = events.find(e => e.id === editingEventId);
+    if (!evt) return;
+    const timeStr = document.getElementById("editLogTime").value.trim();
+    const m = timeStr.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (m) {
+      const d = new Date(evt.ts);
+      d.setHours(Number(m[1]), Number(m[2]), Number(m[3] || 0), 0);
+      evt.ts = d.getTime();
+    }
+    evt.note = document.getElementById("editLogNote").value.trim();
+    saveEvent(evt);
+    events.sort((a, b) => b.ts - a.ts);
+    closeSheet("editLogSheet");
+    renderButtons();
+    renderLog();
+    updateTimers();
+  });
+
+  document.getElementById("editLogDelete").addEventListener("click", () => {
+    if (!editingEventId) return;
+    deleteEvent(editingEventId);
+    editingEventId = null;
+    closeSheet("editLogSheet");
+    renderButtons();
+    renderLog();
+    updateTimers();
+    showToast("기록을 삭제했어요", false);
+  });
+
+  document.getElementById("btnCopy").addEventListener("click", () => {
+    const txt = buildExportText();
+    if (!txt) {
+      showToast("내보낼 기록이 없어요", false);
+      return;
+    }
+    const ta = document.getElementById("exportTextarea");
+    ta.value = txt;
+    openSheet("exportSheet");
+    setTimeout(() => {
+      ta.focus();
+      ta.setSelectionRange(0, ta.value.length);
+    }, 60);
+  });
+
+  // Init
+  loadState();
+  if (sessionStart && !sessionRosc && !sessionEnd) {
+    ambuEnabled = true;
+    ambuAnchor = sessionStart;
+    ambuLastBeat = Math.floor((Date.now() - ambuAnchor) / AMBU_INTERVAL_MS);
+    ambuCount = Math.max(0, ambuLastBeat);
+  }
+  renderTonePicker();
+  renderButtons();
+  renderLog();
+  updateTimers();
+  updateAmbuUI();
+  setInterval(updateTimers, 1000);
+  setInterval(updateAmbuUI, 150);
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
