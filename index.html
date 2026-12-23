@@ -1292,14 +1292,14 @@
     { id: "adenosine", group: "acls", label: "Adenosine", short: "Adeno", sub: "6/12mg", dose: "6mg IV rapid (아데노코)", tone: "purple" },
     { id: "lido", group: "acls", label: "Lidocaine", short: "Lido", sub: "1~1.5/kg", dose: "IV", tone: "purple" },
     // vasopressors & inotropes (matched from user's emergency drug chart)
-    { id: "norepi", group: "pressor", label: "Norepi", short: "NE", sub: "4/20mg", dose: "F5DW 5JP mix (A-NEP04/20)", tone: "amber" },
-    { id: "dopam", group: "pressor", label: "Dopamine", short: "Dopa", sub: "200mg", dose: "A-DOPAM (3~20mcg/kg/min)", tone: "amber" },
-    { id: "dobuj", group: "pressor", label: "Dobutamine", short: "Dobu", sub: "250mg", dose: "A-DOBUJ (3~20mcg/kg/min)", tone: "amber" },
+    { id: "norepi", group: "pressor", label: "Norepi", short: "NE", sub: "32mg", dose: "F5DW 5JP mix (A-NEP 32mg)", tone: "amber" },
+    { id: "dopam", group: "pressor", label: "Dopamine", short: "Dopa", sub: "400mg/5ml", dose: "Ns 1cp + A-DOPAM (400mg/5ml)", tone: "amber" },
+    { id: "dobuj", group: "pressor", label: "Dobutamine", short: "Dobu", sub: "250mg/5ml", dose: "NS1cp + A-DOBUJ (250mg/5ml)", tone: "amber" },
     // sedatives
     { id: "etomidate", group: "sedative", label: "Etomidate", short: "Etomi", sub: "진정제", dose: "IV", tone: "purple" },
-    { id: "midazolam", group: "sedative", label: "Midazolam", short: "Midaz", sub: "진정제", dose: "IV", tone: "purple" },
+    { id: "midazolam", group: "sedative", label: "Midazolam", short: "Midaz", sub: "50mg", dose: "Ns1Cp + AMIDA 50mg", tone: "purple" },
     { id: "propofol", group: "sedative", label: "Propofol", short: "Propo", sub: "진정제", dose: "IV", tone: "purple" },
-    { id: "ultian", group: "sedative", label: "Ultian", short: "Ultian", sub: "remifentanil", dose: "remifentanil", tone: "purple" },
+    { id: "ultian", group: "sedative", label: "Ultian", short: "Ultian", sub: "5mg", dose: "NS1Cp + remifentanil 5mg", tone: "purple" },
     // basic fluids (opens dose sheet to enter cc)
     { id: "fluid_ns", group: "fluid", label: "NS", short: "NS", sub: "cc 입력", dose: "cc", tone: "teal" },
     { id: "fluid_5dw", group: "fluid", label: "5DW", short: "5DW", sub: "cc 입력", dose: "cc", tone: "teal" },
@@ -1307,8 +1307,8 @@
     // hyperkalemia (matched from user's EMR photo)
     { id: "abivon", group: "hyperk", label: "Bicarbonate", short: "NaHCO₃", sub: "8.4%", dose: "A-BIVON 1.68g/20ml", tone: "blue" },
     { id: "atpnca", group: "hyperk", label: "Ca Gluconate", short: "Ca", sub: "20ml", dose: "A-TPNCA (FNS 1CP mix)", tone: "blue" },
-    { id: "f50dw", group: "hyperk", label: "Dextrose 50%", short: "D50W", sub: "0.5bt", dose: "F50DW1CB 0.5bt", tone: "blue" },
-    { id: "ahumur", group: "hyperk", label: "Humulin-R", short: "RI", sub: "10 IU", dose: "AHUMUR 10IU", tone: "blue" },
+    { id: "f50dw", group: "hyperk", label: "Dextrose 50%", short: "D50W", sub: "0.5bt+RI", dose: "F50DW1CB 0.5bt + insulin 10unit", tone: "blue" },
+    { id: "ahumur", group: "hyperk", label: "Humulin-R", short: "RI", sub: "10 IU", dose: "F50DW1CB 0.5bt + insulin 10unit", tone: "blue" },
     // other
     { id: "intubation", group: "other", label: "Intubation", short: "E-tube", sub: "Fr · cm", dose: "", tone: "teal", special: "intubation" },
     { id: "iv_io", group: "other", label: "IV / IO", short: "IV", sub: "G · 부위", dose: "", tone: "teal", special: "iv" },
