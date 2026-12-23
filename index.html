@@ -420,12 +420,22 @@
     cursor: pointer;
     color: var(--text);
     font-family: inherit;
+  .action-btn {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
     min-width: 0;
     transition: transform 110ms ease-out;
   }
 
   .action-btn:active {
     transform: scale(0.92);
+  }
+
+  .action-btn.is-holding .circle-badge {
+    transform: scale(0.9);
+    opacity: 0.72;
+    box-shadow: 0 0 0 3px rgba(217, 45, 32, 0.35);
   }
 
   .circle-badge {
@@ -1175,6 +1185,7 @@
       <span class="field-label">색상</span>
       <div id="tonePicker" class="tone-picker"></div>
     </div>
+    <button id="restoreHiddenBtns" class="btn-block" type="button" style="display: none; margin-top: 10px; font-size: 13px; color: var(--muted);"></button>
     <div class="sheet-actions">
       <button class="btn-block" type="button" data-close="addBtnSheet">취소</button>
       <button id="addBtnSave" class="btn-block primary" type="button">추가</button>
@@ -1223,6 +1234,23 @@
   </div>
 </div>
 
+<!-- Delete Button Confirm Sheet -->
+<div id="deleteBtnSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="deleteBtnTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="deleteBtnTitle" class="sheet-title">버튼 삭제</h2>
+      <button class="icon-btn" type="button" data-close="deleteBtnSheet" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p id="deleteBtnMsg" class="hint-text"></p>
+    <div class="sheet-actions">
+      <button class="btn-block" type="button" data-close="deleteBtnSheet">취소</button>
+      <button id="deleteBtnConfirm" class="btn-block danger" type="button">삭제</button>
+    </div>
+  </div>
+</div>
+
 <!-- Reset Confirm Sheet -->
 <div id="resetSheet" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
   <div class="sheet">
@@ -1244,6 +1272,7 @@
 (() => {
   const PREFIX_EVT = "cpr_evt_";
   const PREFIX_BTN = "cpr_btn_";
+  const PREFIX_HIDDEN_BTN = "cpr_btn_hidden_";
   const KEY_START = "cpr_session_start";
   const KEY_ROSC = "cpr_session_rosc";
   const KEY_END = "cpr_session_end";
@@ -1302,6 +1331,8 @@
 
   let events = [];
   let customButtons = [];
+  let hiddenButtonIds = new Set();
+  let pendingDeleteBtn = null;
   let sessionStart = null;
   let sessionRosc = null;
   let sessionEnd = null;
@@ -1429,6 +1460,7 @@
   function loadState() {
     events = [];
     customButtons = [];
+    hiddenButtonIds = new Set();
     sessionStart = null;
     sessionRosc = null;
     sessionEnd = null;
@@ -1465,6 +1497,9 @@
           const b = JSON.parse(localStorage.getItem(k));
           if (b && b.id && b.label) customButtons.push(b);
         } catch (_) {}
+      } else if (k.startsWith(PREFIX_HIDDEN_BTN)) {
+        const hid = k.slice(PREFIX_HIDDEN_BTN.length);
+        if (hid && localStorage.getItem(k) === "1") hiddenButtonIds.add(hid);
       }
     }
     events.sort((a, b) => b.ts - a.ts);
@@ -1510,13 +1545,20 @@
     return `${m}분 ${pad(s)}초 전`;
   }
 
+  function isDeletableButton(btn) {
+    if (!btn) return false;
+    if (btn.group === "core") return false;
+    if (btn.special === "memo" || btn.special === "add") return false;
+    return true;
+  }
+
   function allButtons() {
     const merged = DEFAULT_BUTTONS.slice();
     const specialIdx = merged.findIndex(b => b.id === "memo");
     if (specialIdx >= 0 && customButtons.length) {
       merged.splice(specialIdx, 0, ...customButtons);
     }
-    return merged;
+    return merged.filter(b => !hiddenButtonIds.has(b.id));
   }
 
   function showToast(text, allowUndo) {
@@ -1651,7 +1693,59 @@
 
     el.append(badge, name, timer);
 
+    let suppressClick = false;
+    if (isDeletableButton(btn)) {
+      let holdTimer = null;
+      let startX = 0;
+      let startY = 0;
+      const clearHold = () => {
+        if (holdTimer) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+        el.classList.remove("is-holding");
+      };
+      el.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        suppressClick = false;
+        el.classList.add("is-holding");
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          suppressClick = true;
+          el.classList.remove("is-holding");
+          if (navigator.vibrate) {
+            try { navigator.vibrate([25]); } catch (_) {}
+          }
+          pendingDeleteBtn = btn;
+          const isCustom = String(btn.id).startsWith("custom_");
+          document.getElementById("deleteBtnTitle").textContent = `"${btn.label}" 삭제`;
+          document.getElementById("deleteBtnMsg").textContent = isCustom
+            ? `이 커스텀 버튼을 삭제할까요? 기존 타임라인 기록은 그대로 유지됩니다.`
+            : `이 버튼을 화면에서 삭제(숨김)할까요? 기존 타임라인 기록은 유지되며, 나중에 "+ 추가" 창에서 언제든 복원할 수 있습니다.`;
+          openSheet("deleteBtnSheet");
+        }, 600);
+      });
+      el.addEventListener("pointermove", (e) => {
+        if (!holdTimer) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+          clearHold();
+        }
+      });
+      el.addEventListener("pointerup", clearHold);
+      el.addEventListener("pointercancel", clearHold);
+      el.addEventListener("pointerleave", clearHold);
+      el.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+      });
+    }
+
     el.addEventListener("click", () => {
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
       if (btn.special === "intubation") {
         pendingIntubBtn = btn;
         pendingIntubTs = Date.now();
@@ -2198,6 +2292,15 @@
     const g = group || "other";
     const groupSel = document.getElementById("newBtnGroup");
     if (groupSel) groupSel.value = g;
+    const restoreBtn = document.getElementById("restoreHiddenBtns");
+    if (restoreBtn) {
+      if (hiddenButtonIds.size > 0) {
+        restoreBtn.style.display = "inline-flex";
+        restoreBtn.textContent = `숨긴 기본 버튼 모두 복원 (${hiddenButtonIds.size}개)`;
+      } else {
+        restoreBtn.style.display = "none";
+      }
+    }
     const isFluid = g === "fluid";
     document.getElementById("addBtnTitle").textContent = isFluid ? "수액 추가" : "버튼 추가";
     const labelEl = document.getElementById("newBtnLabel");
@@ -2234,6 +2337,31 @@
     closeSheet("addBtnSheet");
     renderButtons();
     showToast(`버튼 추가: ${label}`, false);
+  });
+
+  document.getElementById("deleteBtnConfirm").addEventListener("click", () => {
+    const btn = pendingDeleteBtn;
+    pendingDeleteBtn = null;
+    if (!btn) return;
+    if (String(btn.id).startsWith("custom_")) {
+      localStorage.removeItem(PREFIX_BTN + btn.id);
+      customButtons = customButtons.filter(b => b.id !== btn.id);
+    } else {
+      localStorage.setItem(PREFIX_HIDDEN_BTN + btn.id, "1");
+      hiddenButtonIds.add(btn.id);
+    }
+    closeSheet("deleteBtnSheet");
+    renderButtons();
+    showToast(`버튼 삭제: ${btn.label}`, false);
+  });
+
+  document.getElementById("restoreHiddenBtns").addEventListener("click", () => {
+    const count = hiddenButtonIds.size;
+    hiddenButtonIds.forEach(id => localStorage.removeItem(PREFIX_HIDDEN_BTN + id));
+    hiddenButtonIds.clear();
+    closeSheet("addBtnSheet");
+    renderButtons();
+    showToast(`기본 버튼 ${count}개 복원됨`, false);
   });
 
   document.getElementById("editLogSave").addEventListener("click", () => {
