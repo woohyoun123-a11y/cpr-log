@@ -894,6 +894,13 @@
 
     <div class="section-block">
       <div class="section-label">
+        <span>진정제</span>
+      </div>
+      <div id="gridSedative" class="btn-grid"></div>
+    </div>
+
+    <div class="section-block">
+      <div class="section-label">
         <span>Hyperkalemia CPR</span>
       </div>
       <div id="gridHyperk" class="btn-grid"></div>
@@ -1197,6 +1204,10 @@
     { id: "nep20", group: "pressor", label: "Norepi 20mg", short: "NE 20", sub: "20mg/20ml", dose: "A-NEP20 (F5DW 5JP mix)", tone: "amber" },
     { id: "dopam", group: "pressor", label: "Dopamine", short: "Dopa", sub: "200mg", dose: "A-DOPAM (3~20mcg/kg/min)", tone: "amber" },
     { id: "dobuj", group: "pressor", label: "Dobutamine", short: "Dobu", sub: "250mg", dose: "A-DOBUJ (3~20mcg/kg/min)", tone: "amber" },
+    // sedatives
+    { id: "etomidate", group: "sedative", label: "Etomidate", short: "Etomi", sub: "진정제", dose: "IV", tone: "purple" },
+    { id: "midazolam", group: "sedative", label: "Midazolam", short: "Midaz", sub: "진정제", dose: "IV", tone: "purple" },
+    { id: "propofol", group: "sedative", label: "Propofol", short: "Propo", sub: "진정제", dose: "IV", tone: "purple" },
     // hyperkalemia (matched from user's EMR photo)
     { id: "abivon", group: "hyperk", label: "Bicarbonate", short: "NaHCO₃", sub: "8.4%", dose: "A-BIVON 1.68g/20ml", tone: "blue" },
     { id: "atpnca", group: "hyperk", label: "Ca Gluconate", short: "Ca", sub: "20ml", dose: "A-TPNCA (FNS 1CP mix)", tone: "blue" },
@@ -1625,6 +1636,7 @@
       core: document.getElementById("gridCore"),
       acls: document.getElementById("gridAcls"),
       pressor: document.getElementById("gridPressor"),
+      sedative: document.getElementById("gridSedative"),
       hyperk: document.getElementById("gridHyperk"),
       other: document.getElementById("gridOther")
     };
