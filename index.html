@@ -1369,17 +1369,46 @@
       if (!audioCtx) audioCtx = new AC();
       if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
       const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(880, now);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.exponentialRampToValueAtTime(0.28, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.21);
+
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.001, now);
+      master.gain.linearRampToValueAtTime(0.95, now + 0.01);
+      master.gain.setValueAtTime(0.95, now + 0.19);
+      master.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      if (audioCtx.createDynamicsCompressor) {
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-6, now);
+        comp.knee.setValueAtTime(6, now);
+        comp.ratio.setValueAtTime(12, now);
+        comp.attack.setValueAtTime(0.003, now);
+        comp.release.setValueAtTime(0.1, now);
+        master.connect(comp);
+        comp.connect(audioCtx.destination);
+      } else {
+        master.connect(audioCtx.destination);
+      }
+
+      const osc1 = audioCtx.createOscillator();
+      osc1.type = "triangle";
+      osc1.frequency.setValueAtTime(988, now);
+      const g1 = audioCtx.createGain();
+      g1.gain.setValueAtTime(0.9, now);
+      osc1.connect(g1);
+      g1.connect(master);
+
+      const osc2 = audioCtx.createOscillator();
+      osc2.type = "sine";
+      osc2.frequency.setValueAtTime(1976, now);
+      const g2 = audioCtx.createGain();
+      g2.gain.setValueAtTime(0.35, now);
+      osc2.connect(g2);
+      g2.connect(master);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 0.30);
+      osc2.stop(now + 0.30);
     } catch (_) {}
   }
 
